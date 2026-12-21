@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سیستەمی غیابات و مۆڵەت</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h1, h2 { margin: 0 0 10px; font-size: 1.15rem; }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+    input, select, button {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.98rem;
+    }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      border: none;
+      font-weight: 600;
+      width: auto;
+      min-width: 120px;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #475569; }
+    button.ok { background: var(--ok); }
+    button.bad { background: var(--bad); }
+    button.small { padding: 7px 10px; min-width: auto; font-size: 0.86rem; }
+    .status-line { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+    .error-line { font-size: 0.9rem; color: #fca5a5; margin-top: 8px; word-break: break-word; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .pending { background: rgba(217, 119, 6, 0.2); color: #fcd34d; }
+    .approved { background: rgba(22, 163, 74, 0.2); color: #86efac; }
+    .rejected { background: rgba(220, 38, 38, 0.2); color: #fca5a5; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      font-size: 0.92rem;
+      vertical-align: top;
+    }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- چوونە ژوورەوە -->
+    <section id="loginCard" class="card">
+      <h1>چوونە ژوورەوە بۆ سیستەمی غیابات و مۆڵەت</h1>
+      <div class="row" style="justify-content: flex-start;">
+        <input id="codeInput" type="password" inputmode="numeric" placeholder="کۆدی دەسەڵات بنووسە (873 یان 378)" style="max-width: 320px;" />
+        <button id="loginBtn">چوونە ژوورەوە</button>
+      </div>
+      <div id="connStatus" class="status-line">خەریکی پەیوەستبوون بە Firebase...</div>
+      <div id="loginError" class="error-line"></div>
+    </section>
+
+    <!-- داشبۆرد -->
+    <section id="appSection" class="hidden">
+      <div class="card row">
+        <div>
+          <h2 id="roleTitle"></h2>
+          <div id="authStatus" class="status-line"></div>
+          <div id="appError" class="error-line"></div>
+        </div>
+        <button id="logoutBtn" class="secondary">چوونەدەرەوە</button>
+      </div>
+
+      <!-- فۆرمی 873 -->
+      <div id="editorCard" class="card hidden">
+        <h2 id="formTitle">تۆمارکردنی غیابات / مۆڵەت</h2>
+        <div class="grid">
+          <input id="nameInput" type="text" placeholder="ناوی کارمەند / قوتابی" />
+          <select id="typeInput">
+            <option value="مۆڵەت">مۆڵەت</option>
+            <option value="غیابات">غیابات</option>
+          </select>
+          <input id="fromInput" type="date" />
+          <input id="toInput" type="date" />
+          <input id="reasonInput" type="text" placeholder="هۆکار / تێبینی" />
+        </div>
+        <div class="row" style="margin-top: 12px; justify-content: flex-start;">
+          <button id="saveBtn">پاشەکەوتکردن</button>
+          <button id="cancelEditBtn" class="secondary hidden">هەڵوەشاندنەوەی دەستکاری</button>
+          <span id="saveMsg" class="status-line"></span>
+        </div>
+      </div>
+
+      <!-- لیستی داواکارییەکان -->
+      <div class="card">
+        <h2>لیستی داواکارییەکان</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ناو</th>
+                <th>جۆر</th>
+                <th>لە</th>
+                <th>تا</th>
+                <th>هۆکار</th>
+                <th>بارودۆخ</th>
+                <th>کردار</th>
+              </tr>
+            </thead>
+            <tbody id="leavesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, deleteDoc,
+      doc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAbVDgeZP_NbMrkMPWkLwzjAT58LQuBbwo",
+      authDomain: "attendance-leave-system-ffb20.firebaseapp.com",
+      projectId: "attendance-leave-system-ffb20",
+      storageBucket: "attendance-leave-system-ffb20.firebasestorage.app",
+      messagingSenderId: "114979553420",
+      appId: "1:114979553420:web:23a32684f681aed412fba9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const leavesCol = collection(db, "leaves");
+
+    const ROLES = {
+      "873": { role: "editor", title: "دەسەڵاتی تۆمارکردن و دەستکاری (873)" },
+      "378": { role: "reviewer", title: "دەسەڵاتی بینین و بڕیاردان (378)" }
+    };
+
+    let currentRole = null;
+    let editingId = null;
+    let unsubscribeLeaves = null;
+
+    const loginCard = document.getElementById("loginCard");
+    const appSection = document.getElementById("appSection");
+    const editorCard = document.getElementById("editorCard");
+    const codeInput = document.getElementById("codeInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const connStatus = document.getElementById("connStatus");
+    const loginError = document.getElementById("loginError");
+    const authStatus = document.getElementById("authStatus");
+    const appError = document.getElementById("appError");
+    const roleTitle = document.getElementById("roleTitle");
+    const formTitle = document.getElementById("formTitle");
+    const nameInput = document.getElementById("nameInput");
+    const typeInput = document.getElementById("typeInput");
+    const fromInput = document.getElementById("fromInput");
+    const toInput = document.getElementById("toInput");
+    const reasonInput = document.getElementById("reasonInput");
+    const saveBtn = document.getElementById("saveBtn");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const saveMsg = document.getElementById("saveMsg");
+    const leavesBody = document.getElementById("leavesBody");
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function statusBadge(status) {
+      if (status === "approved") return '<span class="badge approved">قبوڵکراو</span>';
+      if (status === "rejected") return '<span class="badge rejected">ڕەتکراوە</span>';
+      return '<span class="badge pending">چاوەڕوان</span>';
+    }
+
+    async function ensureAnonAuth() {
+      if (auth.currentUser) return auth.currentUser;
+      const cred = await signInAnonymously(auth);
+      return cred.user;
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        connStatus.textContent = "بەستراوەتەوە بە Firestore (Anonymous Auth چالاکە)";
+        authStatus.textContent = "بەستراوەتەوە بە Firestore";
+      } else {
+        connStatus.textContent = "چاوەڕوانی چوونە ژوورەوەی نەناسراو...";
+      }
+    });
+
+    signInAnonymously(auth).catch((err) => {
+      loginError.textContent = "هەڵە لە پەیوەندی: " + err.message;
+    });
+
+    function startListener() {
+      if (unsubscribeLeaves) unsubscribeLeaves();
+      const q = query(leavesCol, orderBy("createdAt", "desc"));
+      unsubscribeLeaves = onSnapshot(q, (snap) => {
+        appError.textContent = "";
+        leavesBody.innerHTML = "";
+        if (snap.empty) {
+          leavesBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">هیچ داواکارییەک تۆمار نەکراوە</td></tr>';
+          return;
+        }
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          const id = docSnap.id;
+          const tr = document.createElement("tr");
+
+          let actionsHtml = "";
+          if (currentRole === "editor") {
+            actionsHtml = `
+              <button class="small secondary" data-edit="${id}">دەستکاری</button>
+              <button class="small bad" data-del="${id}">سڕینەوە</button>
+            `;
+          } else if (currentRole === "reviewer") {
+            actionsHtml = `
+              <button class="small ok" data-status="${id}:approved">قبوڵکردن</button>
+              <button class="small bad" data-status="${id}:rejected">ڕەتکردنەوە</button>
+            `;
+          }
+
+          tr.innerHTML = `
+            <td>${escapeHtml(d.name)}</td>
+            <td>${escapeHtml(d.type)}</td>
+            <td>${escapeHtml(d.fromDate)}</td>
+            <td>${escapeHtml(d.toDate)}</td>
+            <td>${escapeHtml(d.reason || "-")}</td>
+            <td>${statusBadge(d.status)}</td>
+            <td><div class="actions">${actionsHtml}</div></td>
+          `;
+
+          if (currentRole === "editor") {
+            tr.querySelector(`[data-edit="${id}"]`).addEventListener("click", () => {
+              editingId = id;
+              nameInput.value = d.name || "";
+              typeInput.value = d.type || "مۆڵەت";
+              fromInput.value = d.fromDate || "";
+              toInput.value = d.toDate || "";
+              reasonInput.value = d.reason || "";
+              formTitle.textContent = "دەستکاری داواکاری";
+              saveBtn.textContent = "نوێکردنەوە";
+              cancelEditBtn.classList.remove("hidden");
+            });
+            tr.querySelector(`[data-del="${id}"]`).addEventListener("click", async () => {
+              try {
+                await deleteDoc(doc(db, "leaves", id));
+              } catch (err) {
+                appError.textContent = "هەڵە لە سڕینەوە: " + err.message;
+              }
+            });
+          } else if (currentRole === "reviewer") {
+            tr.querySelector(`[data-status="${id}:approved"]`).addEventListener("click", async () => {
+              try {
+                await updateDoc(doc(db, "leaves", id), { status: "approved" });
+              } catch (err) {
+                appError.textContent = "هەڵە لە قبوڵکردن: " + err.message;
+              }
+            });
+            tr.querySelector(`[data-status="${id}:rejected"]`).addEventListener("click", async () => {
+              try {
+                await updateDoc(doc(db, "leaves", id), { status: "rejected" });
+              } catch (err) {
+                appError.textContent = "هەڵە لە ڕەتکردنەوە: " + err.message;
+              }
+            });
+          }
+
+          leavesBody.appendChild(tr);
+        });
+      }, (err) => {
+        appError.textContent = "هەڵە لە خوێندنەوەی داتا: " + err.message;
+      });
+    }
+
+    function resetForm() {
+      editingId = null;
+      nameInput.value = "";
+      reasonInput.value = "";
+      formTitle.textContent = "تۆمارکردنی غیابات / مۆڵەت";
+      saveBtn.textContent = "پاشەکەوتکردن";
+      cancelEditBtn.classList.add("hidden");
+    }
+
+    loginBtn.addEventListener("click", async () => {
+      loginError.textContent = "";
+      const info = ROLES[codeInput.value.trim()];
+      if (!info) {
+        loginError.textContent = "کۆدی دەسەڵات هەڵەیە. تەنیا 873 یان 378 بەکاربهێنە.";
+        return;
+      }
+      try {
+        loginBtn.disabled = true;
+        await ensureAnonAuth();
+        currentRole = info.role;
+        roleTitle.textContent = info.title;
+        editorCard.classList.toggle("hidden", currentRole !== "editor");
+        loginCard.classList.add("hidden");
+        appSection.classList.remove("hidden");
+        startListener();
+      } catch (err) {
+        loginError.textContent = "هەڵە لە چوونە ژوورەوە: " + err.message;
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      if (unsubscribeLeaves) unsubscribeLeaves();
+      currentRole = null;
+      codeInput.value = "";
+      resetForm();
+      appSection.classList.add("hidden");
+      loginCard.classList.remove("hidden");
+    });
+
+    cancelEditBtn.addEventListener("click", resetForm);
+
+    saveBtn.addEventListener("click", async () => {
+      saveMsg.textContent = "";
+      appError.textContent = "";
+      const name = nameInput.value.trim();
+      const type = typeInput.value;
+      const fromDate = fromInput.value;
+      const toDate = toInput.value;
+      const reason = reasonInput.value.trim();
+
+      if (!name || !fromDate || !toDate) {
+        appError.textContent = "تکایە ناو و بەرواری (لە و تا) پڕ بکەرەوە.";
+        return;
+      }
+
+      try {
+        saveBtn.disabled = true;
+        saveMsg.textContent = "خەریکی پاشەکەوتکردنە...";
+        await ensureAnonAuth();
+
+        if (editingId) {
+          await updateDoc(doc(db, "leaves", editingId), {
+            name, type, fromDate, toDate, reason
+          });
+          saveMsg.textContent = "نوێ کرایەوە.";
+        } else {
+          await addDoc(leavesCol, {
+            name,
+            type,
+            fromDate,
+            toDate,
+            reason,
+            status: "pending",
+            createdAt: serverTimestamp()
+          });
+          saveMsg.textContent = "پاشەکەوت کرا.";
+        }
+        resetForm();
+      } catch (err) {
+        saveMsg.textContent = "";
+        appError.textContent = "هەڵە لە پاشەکەوتکردن: " + err.message;
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
